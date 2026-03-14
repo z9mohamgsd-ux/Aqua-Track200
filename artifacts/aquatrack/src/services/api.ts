@@ -13,8 +13,22 @@ function authHeaders(token?: string | null): Record<string, string> {
 
 // --- Ticket API ---
 export const ticketApi = {
-  async list(token: string, archived = false): Promise<Ticket[]> {
-    const res = await fetch(`${API_BASE_URL}/tickets?archived=${archived}`, {
+  async list(token: string, params: {
+    archived?: boolean;
+    status?: string;
+    priority?: string;
+    from_date?: string;
+    to_date?: string;
+    role_filter?: string;
+  } = {}): Promise<Ticket[]> {
+    const q = new URLSearchParams();
+    if (params.archived) q.set('archived', 'true');
+    if (params.status && params.status !== 'all') q.set('status', params.status);
+    if (params.priority && params.priority !== 'all') q.set('priority', params.priority);
+    if (params.from_date) q.set('from_date', params.from_date);
+    if (params.to_date) q.set('to_date', params.to_date);
+    if (params.role_filter && params.role_filter !== 'all') q.set('role_filter', params.role_filter);
+    const res = await fetch(`${API_BASE_URL}/tickets?${q}`, {
       headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
     });
     const data = await res.json();
