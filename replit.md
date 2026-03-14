@@ -1,8 +1,8 @@
-# Workspace
+# AquaTrack Water Monitoring Dashboard
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+Full-stack IoT water quality monitoring system. React + Vite frontend, Express backend, PostgreSQL database.
 
 ## Stack
 
@@ -10,87 +10,77 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Node.js version**: 24
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
+- **API framework**: Express 5 with Socket.IO (real-time)
+- **Database**: PostgreSQL + raw pg pool (backend uses `src/db.js`)
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Frontend**: React + Vite, React Router v7, Tailwind CSS v4, Shadcn UI
+- **Maps**: Leaflet + React Leaflet
+- **Auth**: JWT (jsonwebtoken + bcryptjs), optional Google OAuth
 
 ## Structure
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
+├── artifacts/
+│   ├── api-server/         # Express API (port 8080, served at /api)
+│   │   ├── src/db.js               # pg Pool connected via DATABASE_URL
+│   │   ├── src/middleware/auth.js  # JWT verifyToken + requireRole
+│   │   ├── src/controllers/        # sensorController.js
+│   │   ├── src/services/           # emailService, socketService, validationService
+│   │   └── src/routes/             # authRoutes, sensorRoutes, ticketRoutes, userRoutes
+│   └── aquatrack/          # React + Vite frontend (port 19907, served at /)
+│       └── src/
+│           ├── pages/              # Dashboard, Map, Devices, History, Alerts, Settings, Tickets, Auth
+│           ├── components/         # Dashboard, Layout, Map, Alerts, Devices, UI (Shadcn)
+│           ├── contexts/           # AuthContext, ThemeContext
+│           ├── services/api.ts     # Typed API client
+│           ├── hooks/              # useWebSocket
+│           └── types/index.ts      # Shared TypeScript types
+├── lib/
+│   ├── api-spec/           # OpenAPI spec + Orval codegen
 │   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+│   ├── api-zod/            # Generated Zod schemas
+│   └── db/                 # Drizzle ORM (unused by backend, schema reference)
+└── scripts/                # Utility scripts
 ```
 
-## TypeScript & Composite Projects
+## Database Schema (PostgreSQL)
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+All tables created via raw SQL on the Replit PostgreSQL database:
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+| Table | Purpose | Key columns |
+|-------|---------|-------------|
+| `users` | Accounts | id, email, password_hash, role (user/admin/owner), status, provider, otp |
+| `devices` | IoT sensors | id, deviceId, name, api_secret, owner_id, status, last_seen |
+| `sensor_readings` | Water quality data | device_id, ph, temperature, turbidity, conductivity, lat/lon, recorded_at |
+| `alert_rules` | User-defined thresholds | user_id, parameter, min_value, max_value |
+| `active_alerts` | Triggered alerts | device_id, rule_id, parameter, value, type (low/high), message, resolved_at |
+| `tickets` | Support tickets | user_id, status, priority, subject, description, assigned_to, created_by_role |
+| `ticket_messages` | Ticket replies | ticket_id, sender_id, sender_role, message |
 
-## Root Scripts
+## Environment Variables Required
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+- `DATABASE_URL` — PostgreSQL connection string (set automatically by Replit)
+- `JWT_SECRET` — Secret for signing auth tokens
+- `SUPABASE_URL` — Supabase project URL (optional, for Supabase migration)
+- `SUPABASE_ANON_KEY` — Supabase public anon key (optional)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` — Email (optional, console fallback if missing)
 
-## Packages
+## User Roles
 
-### `artifacts/api-server` (`@workspace/api-server`)
+- **user** — Can register devices, view their own data, submit tickets
+- **admin** — Manages all tickets, views all data  
+- **owner** — Full system access including control panel
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+## API Routes
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
-
-### `lib/db` (`@workspace/db`)
-
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+All routes under `/api`:
+- `POST /api/auth/register` — Create account
+- `POST /api/auth/login` — Sign in (returns JWT)
+- `POST /api/sensor-data` — IoT device posts readings (uses deviceId + api_secret)
+- `GET /api/sensor-data/latest` — Latest readings per device (auth required)
+- `GET /api/devices` — List user's devices
+- `POST /api/devices` — Register new device
+- `GET /api/alerts` — Active alerts
+- `GET /api/tickets` — Support tickets (filtered by role)
+- `GET /api/users` — User management (admin/owner only)
