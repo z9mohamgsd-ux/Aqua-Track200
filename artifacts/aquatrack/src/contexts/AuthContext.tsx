@@ -15,6 +15,7 @@ interface AuthContextType {
   verifyOtp: (sessionToken: string, code: string) => Promise<void>;
   logout: () => void;
   loading: boolean;
+  googleEnabled: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -23,6 +24,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/config')
+      .then((r) => r.json())
+      .then((d) => setGoogleEnabled(!!d.googleEnabled))
+      .catch(() => setGoogleEnabled(false));
+  }, []);
 
   const applyToken = (t: string, u: AuthUser) => {
     localStorage.setItem('aquatrack_token', t);
@@ -127,7 +136,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, verifyOtp, logout, loading }}>
+    <AuthContext.Provider value={{ user, token, login, verifyOtp, logout, loading, googleEnabled }}>
       {children}
     </AuthContext.Provider>
   );

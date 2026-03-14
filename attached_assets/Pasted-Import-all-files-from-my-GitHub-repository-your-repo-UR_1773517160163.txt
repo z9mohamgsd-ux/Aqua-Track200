@@ -1,0 +1,38 @@
+Import all files from my GitHub repository [your repo URL] into Replit and set up AquaTrack with the following:
+
+1. Database:
+   - Use Replit’s built-in PostgreSQL database (Development by default, Production optional).
+   - Automatically run migrations on startup to create tables:
+     * users (id, email, password_hash, role, google_id, provider, created_at)
+     * devices (id, deviceId, name, api_secret, owner_id, created_at)
+     * sensor_readings (id, device_id, ph, temperature, turbidity, conductivity, latitude, longitude, recorded_at)
+     * tickets (id, user_id, status, subject, created_by_role, created_at)
+     * ticket_messages (id, ticket_id, sender_id, message, created_at)
+     * alert_rules (id, user_id, parameter, min_value, max_value, created_at)
+     * active_alerts (id, device_id, rule_id, triggered_at)
+     * verification_codes (id, user_id, code, expires_at)
+
+2. Ticket Management for Owners:
+   - In the /tickets page, add three sections visible only to users with role = 'owner':
+     a) Admin Tickets (tickets created/managed by admins).
+     b) Individual User Tickets (tickets created by standard users).
+     c) Filters (status, date, priority).
+
+3. Account Creation with Email Verification:
+   - On sign-up, send a one-time verification code to the user’s email.
+   - User must enter this code to activate their account.
+   - Store codes in verification_codes table with expiry (5 minutes).
+   - Configure SMTP automatically using Replit’s email integration so no manual setup is required.
+
+4. Google Sign-In:
+   - Add OAuth2 login via Google.
+   - Configure Google OAuth automatically using Replit’s secrets manager.
+   - Extend users table with google_id and provider fields.
+   - Allow users to sign in with Google or email/password.
+
+5. Environment:
+   - Automatically generate and set JWT_SECRET in Replit secrets.
+   - Automatically configure SUPABASE_URL and SUPABASE_ANON_KEY if Supabase is used, otherwise connect to Replit DB.
+   - Ensure AuthProvider context and React Router protected routes integrate with these changes.
+
+Make sure all features are fully wired: backend endpoints, frontend React components, database schema, email sending, and Google OAuth — without requiring manual configuration.

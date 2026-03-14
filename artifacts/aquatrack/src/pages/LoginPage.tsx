@@ -3,8 +3,6 @@ import type { FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 
-const GOOGLE_ENABLED = !!import.meta.env.VITE_GOOGLE_ENABLED || true;
-
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
@@ -19,7 +17,7 @@ function GoogleIcon() {
 type Step = 'credentials' | 'otp';
 
 export default function LoginPage() {
-  const { login, verifyOtp } = useAuth();
+  const { login, verifyOtp, googleEnabled } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<Step>('credentials');
@@ -219,7 +217,7 @@ export default function LoginPage() {
           <p className="text-sm text-muted-foreground mt-0.5">Sign in to your account</p>
         </div>
 
-        {GOOGLE_ENABLED && (
+        {googleEnabled ? (
           <>
             <a
               href="/api/auth/google"
@@ -228,6 +226,25 @@ export default function LoginPage() {
               <GoogleIcon />
               Continue with Google
             </a>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">or</span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              title="Google Sign-In requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to be configured"
+              className="flex items-center justify-center gap-3 w-full py-2.5 px-4 rounded-lg border border-border bg-muted/50 text-sm font-medium text-muted-foreground cursor-not-allowed select-none"
+            >
+              <GoogleIcon />
+              Continue with Google
+              <span className="text-xs bg-muted px-1.5 py-0.5 rounded font-normal">Not configured</span>
+            </div>
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-border" />
