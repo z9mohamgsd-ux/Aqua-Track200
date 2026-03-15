@@ -4,6 +4,22 @@
 
 Full-stack IoT water quality monitoring system. React + Vite frontend, Express backend, PostgreSQL database.
 
+## Email (SMTP) — Pending Setup
+
+OTP verification codes currently fall back to **server console logs** (no real email sent).
+To enable real email delivery, choose one of:
+
+- **Option A — Gmail App Password**: Add secrets `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER=you@gmail.com`, `SMTP_PASS=<16-char app password>`. Generate the app password at https://myaccount.google.com/apppasswords.
+- **Option B — Resend** (recommended): Connect the Resend integration via Replit Integrations panel, then update `emailService.js` to use Resend's API. The Resend integration was proposed but dismissed on 2026-03-15.
+- **Option C — SendGrid**: Connect the SendGrid integration via Replit Integrations panel, then update `emailService.js`.
+
+## Default Owner Account
+
+- **Email**: `owner@aquatrack.io`
+- **Password**: `AquaOwner2026!`
+- **Role**: `owner` (promoted directly in DB)
+- Change the password after first login.
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
